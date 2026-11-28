@@ -2,6 +2,7 @@ export {
   BaseHttpClient,
   createBaseHttpClient,
   type HttpClientOptions,
+  type LocaleProvider,
   type HttpClientAuthConfig,
   type RequestExecutor,
   type ResponseProcessor,

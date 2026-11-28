@@ -1,9 +1,12 @@
+export type { LocaleProvider } from '../core/types';
+
 import type {
   HttpClientConfig,
   RequestConfig,
   RequestOptions,
   QueryParams,
   HttpHeaders,
+  LocaleProvider,
   ApiResult,
   Interceptors,
   UploadOptions,
@@ -128,13 +131,15 @@ function stripIdentityProjectionHeaders(headers: HttpHeaders): void {
 }
 
 export abstract class BaseHttpClient implements RequestExecutor {
-  protected config: Required<Omit<HttpClientConfig, 'interceptors'>> & { baseUrl: string };
+  protected config: Required<Omit<HttpClientConfig, 'interceptors' | 'localeProvider'>> & { baseUrl: string };
   protected authConfig: HttpClientAuthConfig;
   protected logger: Logger;
   protected cache: CacheStore;
   protected interceptors: Interceptors;
+  protected localeProvider: LocaleProvider | undefined;
 
   constructor(config: HttpClientOptions) {
+    this.localeProvider = config.localeProvider;
     this.config = {
       baseUrl: config.baseUrl,
       timeout: config.timeout ?? DEFAULT_TIMEOUT,
@@ -203,6 +208,10 @@ export abstract class BaseHttpClient implements RequestExecutor {
 
   setTokenManager(manager: AuthTokenManager): void {
     this.authConfig.tokenManager = manager;
+  }
+
+  setLocaleProvider(provider: LocaleProvider): void {
+    this.localeProvider = provider;
   }
 
   setApiKey(apiKey: string): void {
@@ -316,6 +325,14 @@ export abstract class BaseHttpClient implements RequestExecutor {
       ...this.config.headers,
       ...config.headers,
     };
+    const locale = this.localeProvider?.()?.trim();
+    if (locale) {
+      if (/[\r\n]/.test(locale)) throw new Error('Locale must not contain line breaks.');
+      for (const name of Object.keys(headers)) {
+        if (name.toLowerCase() === 'accept-language') delete headers[name];
+      }
+      headers['Accept-Language'] = locale;
+    }
 
     if (!skipAuth && !config.skipAuth) {
       const authHeaders = buildAuthHeaders(

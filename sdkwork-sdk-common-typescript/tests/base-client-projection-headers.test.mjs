@@ -41,6 +41,39 @@ test('authenticated requests carry only the dual-token credentials', () => {
   assert.equal(headers['Access-Token'], 'AT-123');
 });
 
+test('locale provider supplies the current standard Accept-Language header', () => {
+  let locale = 'zh-CN';
+  const client = new TestClient({
+    baseUrl: 'http://x',
+    headers: { 'Accept-Language': 'stale-client-locale' },
+    localeProvider: () => locale,
+  });
+
+  const first = client.buildRequestHeaders({
+    url: '/x',
+    method: 'GET',
+    headers: { 'accept-language': 'stale-request-locale' },
+  }, true);
+  assert.equal(first['Accept-Language'], 'zh-CN');
+  assert.equal(Object.keys(first).filter((name) => name.toLowerCase() === 'accept-language').length, 1);
+
+  locale = 'en-US';
+  assert.equal(client.buildRequestHeaders({ url: '/x', method: 'GET' })['Accept-Language'], 'en-US');
+});
+
+test('locale provider can be replaced at runtime', () => {
+  const client = new TestClient({ baseUrl: 'http://x' });
+  client.setLocaleProvider(() => 'en-US');
+  assert.equal(client.buildRequestHeaders({ url: '/x', method: 'GET' })['Accept-Language'], 'en-US');
+  client.setLocaleProvider(() => null);
+  assert.equal(client.buildRequestHeaders({ url: '/x', method: 'GET' })['Accept-Language'], undefined);
+});
+
+test('locale provider rejects header injection', () => {
+  const client = new TestClient({ baseUrl: 'http://x', localeProvider: () => 'en-US\r\nX-Injected: true' });
+  assert.throws(() => client.buildRequestHeaders({ url: '/x', method: 'GET' }), /line breaks/);
+});
+
 test('identity projection API surface is removed (API_SPEC §10.2)', () => {
   const tokenManager = createTokenManager({
     accessToken: 'AT-123',

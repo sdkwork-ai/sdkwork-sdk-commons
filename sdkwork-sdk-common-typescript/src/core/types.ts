@@ -144,8 +144,11 @@ export type ResponseInterceptor<T = unknown> = (response: T, config: RequestConf
 
 export type ErrorInterceptor = (error: Error, config: RequestConfig) => void | Promise<void>;
 
+export type LocaleProvider = () => string | null | undefined;
+
 export interface HttpClientConfig {
   baseUrl: string;
+  localeProvider?: LocaleProvider;
   timeout?: number;
   headers?: HttpHeaders;
   retry?: Partial<RetryConfig>;
