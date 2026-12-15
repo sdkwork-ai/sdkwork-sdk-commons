@@ -475,6 +475,9 @@ export abstract class BaseHttpClient implements RequestExecutor {
       return (await response.text()) as unknown as T;
     }
 
+    if (response.headers.get('content-type')?.toLowerCase().includes('application/octet-stream') === true) {
+      return new Uint8Array(await response.arrayBuffer()) as T;
+    }
     return await response.json() as T;
   }
 
@@ -550,6 +553,10 @@ export abstract class BaseHttpClient implements RequestExecutor {
       ...(processedConfig.signal !== undefined ? { signal: processedConfig.signal } : {}),
     });
 
+    if (processedConfig.rawResponse) {
+      await this.handleErrorResponse(response, processedConfig);
+      return new Uint8Array(await response.arrayBuffer()) as T;
+    }
     return this.processResponse<T>(response, processedConfig);
   }
 
@@ -713,11 +720,12 @@ export function createBaseHttpClient(config: HttpClientOptions): BaseHttpClient 
         ...(options.timeout !== undefined ? { timeout: options.timeout } : {}),
         ...(options.signal !== undefined ? { signal: options.signal } : {}),
         ...(options.skipAuth !== undefined ? { skipAuth: options.skipAuth } : {}),
+        ...(options.rawResponse !== undefined ? { rawResponse: options.rawResponse } : {}),
       };
 
       return withRetry(
         () => this.execute<T>(config),
-        { ...this.config.retry, ...options.retry }
+        { ...this.config.retry, ...options.retry, ...(options.rawResponse ? { retryCondition: () => false } : {}) }
       );
     }
 

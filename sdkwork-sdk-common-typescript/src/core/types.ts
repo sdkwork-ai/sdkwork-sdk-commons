@@ -95,6 +95,8 @@ export interface RequestConfig {
   skipAuth?: boolean;
   retryCount?: number;
   metadata?: Record<string, unknown>;
+  /** Preserve the exact HTTP body even for JSON or text MIME types. */
+  rawResponse?: boolean;
 }
 
 export interface RequestOptions {
@@ -109,6 +111,7 @@ export interface RequestOptions {
   retry?: Partial<RetryConfig>;
   cache?: boolean | number;
   metadata?: Record<string, unknown>;
+  rawResponse?: boolean;
 }
 
 export interface RetryConfig {
