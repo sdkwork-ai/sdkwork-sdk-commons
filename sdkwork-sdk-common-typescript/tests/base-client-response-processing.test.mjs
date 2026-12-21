@@ -83,6 +83,25 @@ const server = createServer((request, response) => {
     return;
   }
 
+  if (request.url === '/binary') {
+    response.writeHead(200, { 'content-type': 'application/zip' });
+    response.end(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+    return;
+  }
+
+  if (request.url === '/binary-error') {
+    response.writeHead(403, { 'content-type': 'application/problem+json' });
+    response.end(JSON.stringify({
+      code: 40301,
+      detail: 'binary download is not allowed',
+      status: 403,
+      title: 'Permission required',
+      traceId: 'trace-binary-1',
+      type: 'https://docs.sdkwork.com/problems/40301',
+    }));
+    return;
+  }
+
   response.writeHead(404, { 'content-type': 'application/json' });
   response.end(JSON.stringify({ code: '4040', msg: 'not found', data: null }));
 });
@@ -125,6 +144,18 @@ try {
     await client.get('/enveloped-list'),
     { items: [rawSession], pageInfo: { mode: 'offset', hasMore: false } },
     'sdkwork-v3 list envelopes must keep data.items and pageInfo',
+  );
+
+  assert.deepEqual(
+    Array.from(await client.execute({ url: '/binary', method: 'GET', rawResponse: true })),
+    [0x50, 0x4b, 0x03, 0x04],
+    'raw binary responses must return bytes without JSON decoding',
+  );
+
+  await assert.rejects(
+    () => client.execute({ url: '/binary-error', method: 'GET', rawResponse: true }),
+    (error) => error instanceof ForbiddenError && error.message === 'binary download is not allowed',
+    'raw binary requests must still surface JSON problem errors',
   );
 
   await assert.rejects(

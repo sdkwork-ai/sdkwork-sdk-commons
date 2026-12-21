@@ -554,7 +554,9 @@ export abstract class BaseHttpClient implements RequestExecutor {
     });
 
     if (processedConfig.rawResponse) {
-      await this.handleErrorResponse(response, processedConfig);
+      if (!response.ok) {
+        await this.handleErrorResponse(response, processedConfig);
+      }
       return new Uint8Array(await response.arrayBuffer()) as T;
     }
     return this.processResponse<T>(response, processedConfig);
