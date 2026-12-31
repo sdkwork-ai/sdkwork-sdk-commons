@@ -18,7 +18,10 @@ export default defineConfig({
     sourcemap: true,
     minify: false,
     rollupOptions: {
-      external: [],
+      // @sdkwork/utils is a declared runtime dependency (published on npm).
+      // Keeping it external prevents bundling a nested copy of the workspace
+      // package under dist/ and keeps the published tarball installable.
+      external: [/^@sdkwork\//],
       output: {
         preserveModules: true,
         preserveModulesRoot: 'src',
