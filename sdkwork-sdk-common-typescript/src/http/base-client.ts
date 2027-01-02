@@ -23,7 +23,11 @@ import type { AuthTokenManager, AuthMode } from '../auth';
 import { DefaultAuthTokenManager, buildAuthHeaders } from '../auth';
 import { createLogger, type Logger } from '../utils/logger';
 import { createCacheStore, type CacheStore } from '../utils/cache';
-import { withRetry } from '../utils/retry';
+import {
+  isHttpMethodRetryable,
+  markRequestErrorNonRetryable,
+  withRetry,
+} from '../utils/retry';
 import {
   extractStreamLines,
   normalizeLegacyStreamLine,
@@ -540,26 +544,33 @@ export abstract class BaseHttpClient implements RequestExecutor {
   }
 
   async execute<T>(config: RequestConfig): Promise<T> {
-    const processedConfig = await this.applyRequestInterceptors(config);
-    const url = this.buildBaseUrl(processedConfig.url, processedConfig.params);
-    const headers = this.buildHeaders(processedConfig);
-    const serializedBody = this.serializeRequestBody(processedConfig.body, headers);
+    try {
+      const processedConfig = await this.applyRequestInterceptors(config);
+      const url = this.buildBaseUrl(processedConfig.url, processedConfig.params);
+      const headers = this.buildHeaders(processedConfig);
+      const serializedBody = this.serializeRequestBody(processedConfig.body, headers);
 
-    const response = await this.executeFetch(url, {
-      method: processedConfig.method,
-      headers,
-      ...(serializedBody !== undefined ? { body: serializedBody } : {}),
-      timeout: processedConfig.timeout ?? this.config.timeout,
-      ...(processedConfig.signal !== undefined ? { signal: processedConfig.signal } : {}),
-    });
+      const response = await this.executeFetch(url, {
+        method: processedConfig.method,
+        headers,
+        ...(serializedBody !== undefined ? { body: serializedBody } : {}),
+        timeout: processedConfig.timeout ?? this.config.timeout,
+        ...(processedConfig.signal !== undefined ? { signal: processedConfig.signal } : {}),
+      });
 
-    if (processedConfig.rawResponse) {
-      if (!response.ok) {
-        await this.handleErrorResponse(response, processedConfig);
+      if (processedConfig.rawResponse) {
+        if (!response.ok) {
+          await this.handleErrorResponse(response, processedConfig);
+        }
+        return new Uint8Array(await response.arrayBuffer()) as T;
       }
-      return new Uint8Array(await response.arrayBuffer()) as T;
+      return await this.processResponse<T>(response, processedConfig);
+    } catch (error) {
+      if (!isHttpMethodRetryable(config.method)) {
+        markRequestErrorNonRetryable(error);
+      }
+      throw error;
     }
-    return this.processResponse<T>(response, processedConfig);
   }
 
   abstract request<T>(path: string, options?: RequestOptions): Promise<T>;
@@ -727,7 +738,8 @@ export function createBaseHttpClient(config: HttpClientOptions): BaseHttpClient 
 
       return withRetry(
         () => this.execute<T>(config),
-        { ...this.config.retry, ...options.retry, ...(options.rawResponse ? { retryCondition: () => false } : {}) }
+        { ...this.config.retry, ...options.retry, ...(options.rawResponse ? { retryCondition: () => false } : {}) },
+        config.method
       );
     }
 

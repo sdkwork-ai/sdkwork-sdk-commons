@@ -120,6 +120,12 @@ export interface RetryConfig {
   retryBackoff: 'fixed' | 'linear' | 'exponential';
   maxRetryDelay: number;
   retryCondition?: (error: Error, retryCount: number) => boolean;
+  /**
+   * HTTP methods eligible for automatic transport retries. Defaults to the
+   * idempotent methods; POST/PATCH are never retried unless explicitly added
+   * here (or a custom `retryCondition` opt-in is configured).
+   */
+  retryableMethods?: readonly HttpMethod[];
 }
 
 export interface CacheConfig {
@@ -193,11 +199,20 @@ export interface StreamOptions {
   onComplete?: () => void;
 }
 
+export const DEFAULT_RETRYABLE_HTTP_METHODS: readonly HttpMethod[] = [
+  'GET',
+  'HEAD',
+  'OPTIONS',
+  'PUT',
+  'DELETE',
+];
+
 export const DEFAULT_RETRY_CONFIG: RetryConfig = {
   maxRetries: 3,
   retryDelay: 1000,
   retryBackoff: 'exponential',
   maxRetryDelay: 30000,
+  retryableMethods: DEFAULT_RETRYABLE_HTTP_METHODS,
 };
 
 export const DEFAULT_CACHE_CONFIG: CacheConfig = {

@@ -25,6 +25,7 @@ export type {
 } from './core/index';
 
 export {
+  DEFAULT_RETRYABLE_HTTP_METHODS,
   DEFAULT_RETRY_CONFIG,
   DEFAULT_CACHE_CONFIG,
   DEFAULT_LOGGER_CONFIG,
@@ -61,6 +62,7 @@ export {
   sleep,
   calculateDelay,
   createRetryConfig,
+  isHttpMethodRetryable,
   resolveBaseUrl,
   alignBaseUrlToPageProtocol,
   resolveBaseUrlWithAlignProtocol,
